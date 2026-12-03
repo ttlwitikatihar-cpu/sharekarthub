@@ -23,6 +23,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -58,6 +59,7 @@ export type Database = {
           seller_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buyer_id: string
           created_at?: string
@@ -108,6 +110,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           condition?: string | null
@@ -168,6 +171,7 @@ export type Database = {
           read_at: string | null
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           conversation_id: string
@@ -211,6 +215,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -257,6 +262,7 @@ export type Database = {
           terms_accepted_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buyer_id: string
           created_at?: string
@@ -308,6 +314,7 @@ export type Database = {
           singleton: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           commission_enabled?: boolean
           id?: string
@@ -356,6 +363,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           avatar_url?: string | null
@@ -420,6 +428,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: string | null
@@ -461,6 +470,7 @@ export type Database = {
           rating: number
           reviewer_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -494,6 +504,7 @@ export type Database = {
           parent_slug: string | null
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           label: string
@@ -528,6 +539,7 @@ export type Database = {
           target_category: string | null
           target_service: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -585,6 +597,7 @@ export type Database = {
           subject: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           against_user_id: string
           category?: string
@@ -647,6 +660,7 @@ export type Database = {
           sender_id: string
           ticket_id: string
         }
+        ComputedFields: never
         Insert: {
           attachment_url?: string | null
           created_at?: string
@@ -686,6 +700,7 @@ export type Database = {
           metadata: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -710,6 +725,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -729,6 +745,7 @@ export type Database = {
           listing_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -791,7 +808,7 @@ export type Database = {
         }
       }
       admin_list_profiles: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           address: string | null
           avatar_url: string | null
@@ -824,7 +841,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      cancel_expired_orders: { Args: never; Returns: number }
+      cancel_expired_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       get_order_otp: {
         Args: { _order_id: string; _which: string }
         Returns: string
