@@ -44,8 +44,8 @@ const About = () => (
     </p>
     <p className="flex items-center gap-2">
       <Mail className="h-4 w-4 text-primary" />
-      <a href="mailto: sharekarthub@gmail.com" className="text-primary hover:underline">
-        sharekarthub@gmail.com
+      <a href="mailto: supportcare@sharekarthub.co" className="text-primary hover:underline">
+        supportcare@sharekarthub.co
       </a>
     </p>
   </StaticPage>
