@@ -13,8 +13,8 @@ const Disputes = () => (
       <span className="font-semibold">Fair, fast, transparent</span>
     </div>
     <p>
-      If something goes wrong — a fake listing, a no-show seller, or suspected fraud — you can
-      report it directly from the listing or chat. Our admin team reviews every report.
+      If something goes wrong — a fake listing, a no-show seller, or suspected fraud — you can report it directly from
+      the listing or chat. Our admin team reviews every report.
     </p>
     <h2 className="text-xl font-bold mt-6">What we do</h2>
     <ul className="list-disc pl-6 space-y-2">
@@ -26,8 +26,8 @@ const Disputes = () => (
     <h2 className="text-xl font-bold mt-6">Report an issue</h2>
     <p>
       Use the report button on any listing or chat, or email{" "}
-      <a className="text-primary hover:underline" href="mailto:kundanroy3290@gmail.com">
-        kundanroy3290@gmail.com
+      <a className="text-primary hover:underline" href="mailto: supportcare@sharekarthub.co">
+        supportcare@sharekarthub.co
       </a>{" "}
       with details and screenshots.
     </p>
