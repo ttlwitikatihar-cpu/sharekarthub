@@ -30,9 +30,11 @@ import NotFound from "./pages/NotFound";
 import MaintenanceGuard from "./components/MaintenanceGuard";
 import LoadingScreen from "@/components/LoadingScreen";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { Suspense } from "react";
+import { lazy, Suspense } from "react";
 
 
+
+const MarketplaceHelper = lazy(() => import("@/pages/MarketplaceHelper"));
 
 const queryClient = new QueryClient();
 
@@ -55,6 +57,7 @@ const App = () => (
             <Route path="/edit-listing/:id" element={<EditListing />} />
             <Route path="/my-listings" element={<MyListings />} />
             <Route path="/leaderboard" element={<Leaderboard />} />
+            <Route path="/help" element={<MarketplaceHelper />} />
             <Route path="/chat" element={<Chat />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/orders" element={<Orders />} />

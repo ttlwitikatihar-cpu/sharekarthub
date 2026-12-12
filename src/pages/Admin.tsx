@@ -26,6 +26,7 @@ import AdminMaintenanceTab from "@/components/admin/AdminMaintenanceTab";
 
 
 const AdminCatalogTab = lazy(() => import("@/components/admin/AdminCatalogTab"));
+const AdminAIAssistantTab = lazy(() => import("@/components/admin/AdminAIAssistantTab"));
 
 const Admin = () => {
   const { user } = useAuth();
@@ -154,6 +155,7 @@ const Admin = () => {
     maintenance: "Emergency Maintenance",
     settings: "Platform Settings",
     catalog: "Category & Service Review",
+    assistant: "Admin AI Assistant",
   };
 
 
@@ -229,6 +231,7 @@ const Admin = () => {
                 {activeTab === "maintenance" && <AdminMaintenanceTab logAction={logAction} />}
                 {activeTab === "settings" && <AdminSettingsTab />}
                 {activeTab === "catalog" && <Suspense fallback={<p className="text-muted-foreground">Loading category review…</p>}><AdminCatalogTab /></Suspense>}
+                {activeTab === "assistant" && <Suspense fallback={<p className="text-muted-foreground">Loading admin assistant…</p>}><AdminAIAssistantTab /></Suspense>}
 
               </motion.div>
             </div>

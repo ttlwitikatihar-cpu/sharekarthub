@@ -79,38 +79,43 @@ Deno.serve(async (req) => {
   if (context instanceof Response) return context;
   if (!await requireAdmin(context)) return jsonResponse({ error: "Admin access is required." }, 403);
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return jsonResponse({ error: "A valid chat message is required." }, 400);
-  }
-  const parsed = RequestSchema.safeParse(body);
-  if (!parsed.success) return jsonResponse({ error: "Please send a shorter, valid message." }, 400);
-
-  const [reviewsResult, catalogResult, settingsResult] = await Promise.all([
-    context.client.from("service_name_reviews")
-      .select("id,source_category,source_value,status,created_at")
-      .eq("status", "pending").order("created_at", { ascending: false }).limit(15),
-    context.client.from("service_catalog").select("slug,label,parent_slug").limit(200),
-    context.client.from("platform_settings")
-      .select("commission_enabled,rent_commission_rate,sell_commission_rate")
-      .eq("singleton", true).maybeSingle(),
-  ]);
-  if (reviewsResult.error || catalogResult.error || settingsResult.error) {
-    return jsonResponse({ error: "Admin recommendations could not be loaded." }, 500);
-  }
-
-  const reviews = (reviewsResult.data ?? []) as ReviewRow[];
-  const catalog = (catalogResult.data ?? []) as CatalogRow[];
-  const settings = settingsResult.data;
-  const currentSettings = settings ? {
-    commission_enabled: settings.commission_enabled,
-    rent_commission_percent: Number(settings.rent_commission_rate) * 100,
-    sell_commission_percent: Number(settings.sell_commission_rate) * 100,
-  } : null;
-
   return assistantEventStream(req, async (emit, signal) => {
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      emit("error", { message: "A valid chat message is required." });
+      return;
+    }
+    const parsed = RequestSchema.safeParse(body);
+    if (!parsed.success) {
+      emit("error", { message: "Please send a shorter, valid message." });
+      return;
+    }
+
+    const [reviewsResult, catalogResult, settingsResult] = await Promise.all([
+      context.client.from("service_name_reviews")
+        .select("id,source_category,source_value,status,created_at")
+        .eq("status", "pending").order("created_at", { ascending: false }).limit(15),
+      context.client.from("service_catalog").select("slug,label,parent_slug").limit(200),
+      context.client.from("platform_settings")
+        .select("commission_enabled,rent_commission_rate,sell_commission_rate")
+        .eq("singleton", true).maybeSingle(),
+    ]);
+    if (reviewsResult.error || catalogResult.error || settingsResult.error) {
+      emit("error", { message: "Admin recommendations could not be loaded." });
+      return;
+    }
+
+    const reviews = (reviewsResult.data ?? []) as ReviewRow[];
+    const catalog = (catalogResult.data ?? []) as CatalogRow[];
+    const settings = settingsResult.data;
+    const currentSettings = settings ? {
+      commission_enabled: settings.commission_enabled,
+      rent_commission_percent: Number(settings.rent_commission_rate) * 100,
+      sell_commission_percent: Number(settings.sell_commission_rate) * 100,
+    } : null;
+
     const history = parsed.data.messages.map((message) => message.role === "assistant"
       ? { role: "assistant" as const, content: [{ type: "output_text" as const, text: message.content }] }
       : { role: "user" as const, content: message.content });

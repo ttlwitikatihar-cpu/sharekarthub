@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Package, ShoppingCart, Flag, LifeBuoy, ScrollText, Settings, DatabaseBackup, BarChart3, ShieldAlert, Power, Tags } from "lucide-react";
+import { LayoutDashboard, Users, Package, ShoppingCart, Flag, LifeBuoy, ScrollText, Settings, DatabaseBackup, BarChart3, ShieldAlert, Power, Tags, Bot } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -16,6 +16,7 @@ const items = [
   { title: "Users", value: "users", icon: Users },
   { title: "Listings", value: "listings", icon: Package },
   { title: "Category Review", value: "catalog", icon: Tags },
+  { title: "AI Assistant", value: "assistant", icon: Bot },
   { title: "Orders", value: "orders", icon: ShoppingCart },
   { title: "Fraud Detection", value: "fraud", icon: ShieldAlert },
   { title: "Reports", value: "reports", icon: Flag },

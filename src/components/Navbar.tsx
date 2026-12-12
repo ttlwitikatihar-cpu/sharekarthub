@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { Menu, X, User, Plus, LogOut, ShieldCheck, Shield, Heart } from "lucide-react";
+import { Menu, X, User, Plus, LogOut, ShieldCheck, Shield, Heart, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery } from "@tanstack/react-query";
@@ -19,6 +19,7 @@ const NAV_LINKS = [
   { label: "My Listings", href: "/my-listings" },
   { label: "Orders", href: "/orders" },
   { label: "Messages", href: "/chat" },
+  { label: "Ask Guide", href: "/help" },
   { label: "Leaderboard", href: "/leaderboard" },
 ];
 
@@ -127,6 +128,9 @@ const Navbar = () => {
             ))}
             <Link to="/wishlist" onClick={() => setMobileOpen(false)} className="py-2 text-sm font-medium rounded-md px-3 text-muted-foreground hover:bg-muted flex items-center gap-2">
               <Heart className="h-4 w-4" /> Wishlist {wishlistIds.length > 0 && <span className="ml-auto text-xs">{wishlistIds.length}</span>}
+            </Link>
+            <Link to="/help" onClick={() => setMobileOpen(false)} className="py-2 text-sm font-medium rounded-md px-3 text-muted-foreground hover:bg-muted flex items-center gap-2">
+              <Bot className="h-4 w-4" /> Ask ShareKart Guide
             </Link>
           </nav>
         </div>

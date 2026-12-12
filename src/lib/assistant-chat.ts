@@ -37,6 +37,9 @@ export interface AdminAssistantMetadata {
   applied?: boolean;
 }
 
+type TextMessagePart = Extract<UIMessage["parts"][number], { type: "text" }>;
+type TextParts = [TextMessagePart];
+
 const TextPartSchema = z.object({
   type: z.literal("text"),
   text: z.string(),
@@ -131,17 +134,17 @@ export function getMessageText(message: UIMessage): string {
     .join("");
 }
 
-export function createTextMessage<Metadata>(
+export function createTextMessage<Metadata = undefined>(
   role: "user" | "assistant",
   text: string,
   metadata?: Metadata,
-): UIMessage<Metadata> {
+): UIMessage<Metadata extends undefined ? never : Metadata> {
   return {
     id: crypto.randomUUID(),
     role,
-    parts: [{ type: "text", text, state: "done" }],
+    parts: [{ type: "text", text, state: "done" }] as TextParts,
     ...(metadata === undefined ? {} : { metadata }),
-  };
+  } as UIMessage<Metadata extends undefined ? never : Metadata>;
 }
 
 export function readHelperMessages(): HelperMessage[] {
