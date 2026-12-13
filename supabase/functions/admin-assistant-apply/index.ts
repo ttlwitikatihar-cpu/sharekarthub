@@ -93,6 +93,11 @@ Deno.serve(async (req) => {
   }
 
   const action = parsed.data.action;
+  const { data: current, error: currentError } = await client.from("platform_settings")
+    .select("id").eq("singleton", true).maybeSingle();
+  if (currentError) return json({ error: "Commission settings were not changed. Refresh and try again." }, 500);
+  if (!current) return json({ error: "Commission settings need to be created from Platform Settings first." }, 409);
+
   const { data: updated, error } = await client.from("platform_settings")
     .update({
       commission_enabled: action.commissionEnabled,

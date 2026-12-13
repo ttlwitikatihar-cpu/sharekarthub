@@ -160,6 +160,13 @@ export async function collectStructuredResponse(
       if (output) emitDelta(output);
     } else if (event.type === "response.refusal.delta") {
       refusal += event.delta;
+    } else if (event.type === "response.completed") {
+      const completed = event.response.output
+        .flatMap((item) => item.type === "message" ? item.content : [])
+        .filter((part) => part.type === "refusal")
+        .map((part) => part.refusal)
+        .join("");
+      refusal += completed;
     }
   }
 
