@@ -90,13 +90,17 @@ const AdminAIAssistantTab = () => {
   const userId = user?.id ?? "";
   const historyKey = adminHistoryKey(userId);
   const [remember, setRemember] = useState(readAdminRememberPreference);
-  const [messages, setMessages] = useState<AdminAssistantMessage[]>(() => readAdminRememberPreference() ? readAdminMessages(historyKey) : []);
+  const [messages, setMessages] = useState<AdminAssistantMessage[]>([]);
   const [status, setStatus] = useState<ChatStatus>("ready");
   const [proposalToConfirm, setProposalToConfirm] = useState<AdminProposal | null>(null);
   const [applying, setApplying] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
+
+  useEffect(() => {
+    setMessages(remember && userId ? readAdminMessages(historyKey) : []);
+  }, [remember, userId, historyKey]);
 
   const updateHistory = (next: AdminAssistantMessage[]) => {
     const bounded = next.slice(-36);
@@ -149,9 +153,14 @@ const AdminAIAssistantTab = () => {
         signal: controller.signal,
       });
       if (error) throw new Error("The admin assistant could not start. Please try again.");
-      if (!(data instanceof Response) || !data.ok) throw new Error("The admin assistant response was unavailable.");
+      const response = data instanceof Response
+        ? data
+        : data && typeof data === "object" && "body" in data && data.body instanceof ReadableStream
+          ? new Response(data.body)
+          : null;
+      if (!response?.ok) throw new Error("The admin assistant response was unavailable.");
 
-      await readAssistantEventStream(data, (name, payload) => {
+      await readAssistantEventStream(response, (name, payload) => {
         if (name === "delta") {
           const parsed = DeltaSchema.safeParse(payload);
           if (!parsed.success) return;

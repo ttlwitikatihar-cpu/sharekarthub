@@ -5,3 +5,5 @@
 - Keep search interests account-scoped in browser storage with bounded history and expiry; rank listings locally to avoid extra homepage requests.
 - Use the shared seller directory for item cards rather than one profile request per seller to keep marketplace loading fast.
 - Store seller-controlled listing visibility in `public.listings.is_hidden`; public reads exclude hidden rows while owners and admins retain access, keeping out-of-stock visibility independent from seller hiding.
+- Keep AI prompts and model calls inside authenticated Edge Functions; restrict shopper retrieval to explicit public listing fields and keep admin proposals narrowly typed, role-validated, and confirmation-gated.
+- Use installed AI Elements primitives for assistant transcript, messages, composer, and loading state so chat behavior and accessibility stay consistent.

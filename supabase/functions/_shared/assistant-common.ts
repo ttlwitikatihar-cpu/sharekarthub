@@ -112,6 +112,15 @@ export function assistantEventStream(
 
       void run(emit, aborter.signal)
         .catch((error: unknown) => {
+          if (error instanceof GatewayError) {
+            console.error("ShareKart assistant gateway failure", {
+              code: error.code,
+              httpStatus: error.httpStatus,
+              outcome: error.outcome,
+              ids: error.ids,
+              remote: error.remote,
+            });
+          }
           emit("error", { message: safeAssistantError(error) });
         })
         .finally(() => {

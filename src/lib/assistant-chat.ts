@@ -37,6 +37,8 @@ export interface AdminAssistantMetadata {
   applied?: boolean;
 }
 
+export type AdminProposalKind = AdminProposal["kind"];
+
 type TextMessagePart = Extract<UIMessage["parts"][number], { type: "text" }>;
 type TextParts = [TextMessagePart];
 

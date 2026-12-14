@@ -135,9 +135,14 @@ const MarketplaceHelper = () => {
         signal: controller.signal,
       });
       if (error) throw new Error("The assistant could not start. Please try again.");
-      if (!(data instanceof Response) || !data.ok) throw new Error("The assistant response was unavailable. Please try again.");
+      const response = data instanceof Response
+        ? data
+        : data && typeof data === "object" && "body" in data && data.body instanceof ReadableStream
+          ? new Response(data.body)
+          : null;
+      if (!response?.ok) throw new Error("The assistant response was unavailable. Please try again.");
 
-      await readAssistantEventStream(data, (name, payload) => {
+      await readAssistantEventStream(response, (name, payload) => {
         if (name === "listings") {
           const parsed = StreamListingsSchema.safeParse(payload);
           if (parsed.success) listings = parsed.data.listings;
