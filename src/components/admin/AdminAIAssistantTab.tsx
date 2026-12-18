@@ -170,7 +170,12 @@ const AdminAIAssistantTab = () => {
           if (partialAnswer) updateDraft(partialAnswer);
         } else if (name === "done") {
           const parsed = AdminAssistantReplySchema.safeParse(payload);
-          if (parsed.success) finalReply.value = parsed.data;
+          if (parsed.success && typeof parsed.data.answer === "string" && parsed.data.proposal) {
+            finalReply.value = {
+              answer: parsed.data.answer,
+              proposal: parsed.data.proposal as AdminProposal,
+            };
+          }
         } else if (name === "error") {
           const parsed = ErrorSchema.safeParse(payload);
           streamError = parsed.success ? parsed.data.message : "The admin assistant could not finish this response.";

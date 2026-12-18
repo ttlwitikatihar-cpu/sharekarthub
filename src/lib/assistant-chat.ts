@@ -125,6 +125,10 @@ const AdminMessagesSchema = z.array(AdminMessageSchema).max(36);
 export const SHOPPER_HISTORY_KEY = "sharekart-guide-messages-v1";
 export const ADMIN_HISTORY_PREFERENCE_KEY = "sharekart-admin-ai-remember-v1";
 
+export function helperHistoryKey(userId: string): string {
+  return `${SHOPPER_HISTORY_KEY}:${userId}`;
+}
+
 export function adminHistoryKey(userId: string): string {
   return `sharekart-admin-ai-messages-v1:${userId}`;
 }
@@ -149,33 +153,47 @@ export function createTextMessage<Metadata = undefined>(
   } as UIMessage<Metadata extends undefined ? never : Metadata>;
 }
 
-export function readHelperMessages(): HelperMessage[] {
+export function readHelperMessages(key = SHOPPER_HISTORY_KEY): HelperMessage[] {
   if (typeof window === "undefined") return [];
   try {
-    const stored = window.localStorage.getItem(SHOPPER_HISTORY_KEY);
+    const stored = window.localStorage.getItem(key);
     if (!stored) return [];
     const parsed: unknown = JSON.parse(stored);
     const validated = HelperMessagesSchema.safeParse(parsed);
     if (!validated.success) return [];
     return validated.data.map((message): HelperMessage => ({
-      id: message.id,
-      role: message.role,
-      parts: message.parts.map((part) => ({
+      id: message.id ?? "",
+      role: message.role ?? "assistant",
+      parts: (message.parts ?? []).map((part) => ({
         type: "text",
-        text: part.text,
+        text: part.text ?? "",
         ...(part.state ? { state: part.state } : {}),
       })),
-      ...(message.metadata ? { metadata: message.metadata } : {}),
+      ...(message.metadata ? {
+        metadata: {
+          listings: (message.metadata.listings ?? []).map((listing) => ({
+            id: listing.id ?? "",
+            title: listing.title ?? "",
+            description: listing.description ?? "",
+            price: listing.price ?? null,
+            category: listing.category ?? "",
+            listing_type: listing.listing_type ?? "",
+            location: listing.location ?? "",
+            status: listing.status ?? "",
+            image_url: listing.image_url ?? null,
+          })),
+        },
+      } : {}),
     }));
   } catch {
     return [];
   }
 }
 
-export function saveHelperMessages(messages: HelperMessage[]): void {
+export function saveHelperMessages(messages: HelperMessage[], key = SHOPPER_HISTORY_KEY): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(SHOPPER_HISTORY_KEY, JSON.stringify(messages.slice(-36)));
+    window.localStorage.setItem(key, JSON.stringify(messages.slice(-36)));
   } catch {
     // Keep the active chat usable if browser storage is unavailable or full.
   }
@@ -208,14 +226,19 @@ export function readAdminMessages(key: string): AdminAssistantMessage[] {
     const validated = AdminMessagesSchema.safeParse(parsed);
     if (!validated.success) return [];
     return validated.data.map((message): AdminAssistantMessage => ({
-      id: message.id,
-      role: message.role,
-      parts: message.parts.map((part) => ({
+      id: message.id ?? "",
+      role: message.role ?? "assistant",
+      parts: (message.parts ?? []).map((part) => ({
         type: "text",
-        text: part.text,
+        text: part.text ?? "",
         ...(part.state ? { state: part.state } : {}),
       })),
-      ...(message.metadata ? { metadata: message.metadata } : {}),
+      ...(message.metadata ? {
+        metadata: {
+          ...(message.metadata.proposal ? { proposal: message.metadata.proposal as AdminProposal } : {}),
+          ...(message.metadata.applied === undefined ? {} : { applied: message.metadata.applied }),
+        },
+      } : {}),
     }));
   } catch {
     return [];
@@ -261,11 +284,13 @@ export async function readAssistantEventStream(
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary >= 0) {
-        dispatch(buffer.slice(0, boundary));
-        buffer = buffer.slice(boundary + 2);
-        boundary = buffer.indexOf("\n\n");
+      let boundary = /\r?\n\r?\n/.exec(buffer);
+      while (boundary?.index !== undefined) {
+        const index = boundary.index;
+        const length = boundary[0].length;
+        dispatch(buffer.slice(0, index));
+        buffer = buffer.slice(index + length);
+        boundary = /\r?\n\r?\n/.exec(buffer);
       }
     }
     buffer += decoder.decode();

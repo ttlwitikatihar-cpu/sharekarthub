@@ -26,6 +26,7 @@ import {
   createTextMessage,
   extractStreamingJsonString,
   getMessageText,
+  helperHistoryKey,
   readAssistantEventStream,
   readHelperMessages,
   saveHelperMessages,
@@ -85,15 +86,20 @@ const ListingResult = ({ listing }: { listing: PublicListingResult }) => {
 const MarketplaceHelper = () => {
   const { user, loading } = useAuth();
   const { toast } = useToast();
-  const [messages, setMessages] = useState<HelperMessage[]>(readHelperMessages);
+  const historyKey = helperHistoryKey(user?.id ?? "signed-out");
+  const [messages, setMessages] = useState<HelperMessage[]>([]);
   const [status, setStatus] = useState<ChatStatus>("ready");
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
 
+  useEffect(() => {
+    setMessages(user ? readHelperMessages(historyKey) : []);
+  }, [historyKey, user]);
+
   const clearHistory = () => {
     setMessages([]);
-    saveHelperMessages([]);
+    saveHelperMessages([], historyKey);
   };
 
   const sendMessage = async ({ text }: { text: string }) => {
@@ -103,7 +109,7 @@ const MarketplaceHelper = () => {
     const userMessage = createTextMessage("user", content);
     const submitted = [...messages, userMessage].slice(-36);
     setMessages(submitted);
-    saveHelperMessages(submitted);
+    saveHelperMessages(submitted, historyKey);
 
     const assistantId = crypto.randomUUID();
     const placeholder: HelperMessage = {
@@ -145,7 +151,17 @@ const MarketplaceHelper = () => {
       await readAssistantEventStream(response, (name, payload) => {
         if (name === "listings") {
           const parsed = StreamListingsSchema.safeParse(payload);
-          if (parsed.success) listings = parsed.data.listings;
+          if (parsed.success) listings = parsed.data.listings.map((listing) => ({
+            id: listing.id ?? "",
+            title: listing.title ?? "",
+            description: listing.description ?? "",
+            price: listing.price ?? null,
+            category: listing.category ?? "",
+            listing_type: listing.listing_type ?? "",
+            location: listing.location ?? "",
+            status: listing.status ?? "",
+            image_url: listing.image_url ?? null,
+          }));
         } else if (name === "delta") {
           const parsed = DeltaSchema.safeParse(payload);
           if (!parsed.success) return;
@@ -155,7 +171,12 @@ const MarketplaceHelper = () => {
           if (partialAnswer) updateDraft(partialAnswer);
         } else if (name === "done") {
           const parsed = DoneSchema.safeParse(payload);
-          if (parsed.success) finalResult.value = parsed.data;
+          if (parsed.success && typeof parsed.data.answer === "string") {
+            finalResult.value = {
+              answer: parsed.data.answer,
+              listing_ids: parsed.data.listing_ids ?? [],
+            };
+          }
         } else if (name === "error") {
           const parsed = ErrorSchema.safeParse(payload);
           streamError = parsed.success ? parsed.data.message : "The assistant could not finish this response.";
@@ -169,7 +190,7 @@ const MarketplaceHelper = () => {
       const completed = createTextMessage("assistant", reply.answer, { listings: selectedListings });
       const next = [...submitted, completed].slice(-36);
       setMessages(next);
-      saveHelperMessages(next);
+      saveHelperMessages(next, historyKey);
       setStatus("ready");
       document.getElementById("shopper-helper-composer")?.focus();
     } catch (error) {
@@ -180,7 +201,7 @@ const MarketplaceHelper = () => {
       const completed = createTextMessage("assistant", message);
       const next = [...submitted, completed].slice(-36);
       setMessages(next);
-      saveHelperMessages(next);
+      saveHelperMessages(next, historyKey);
       setStatus(stopped ? "ready" : "error");
       if (!stopped) toast({ title: "Assistant unavailable", description: message, variant: "destructive" });
     } finally {
