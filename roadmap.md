@@ -10,3 +10,6 @@
 - [ ] Let admins choose whether the admin assistant conversation is saved in this browser
 - [ ] Keep arbitrary website code edits outside the in-app assistant and clearly explain the review boundary
 - [ ] Verify AI Elements UI, assistant requests, access checks, and project typecheck/build
+
+- [ ] Add editable photo-based listing suggestions with camera and gallery previews
+- [ ] Address the public profile contact security finding without breaking public seller information
