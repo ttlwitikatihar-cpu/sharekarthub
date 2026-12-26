@@ -1,7 +1,7 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, X, ImagePlus, Navigation, Store } from "lucide-react";
+import { ArrowLeft, X, ImagePlus, Navigation, Store, Camera, ScanLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +16,8 @@ import { useGeolocation } from "@/hooks/use-geolocation";
 import { useQuery } from "@tanstack/react-query";
 import SEO from "@/components/SEO";
 import { useServiceCatalog } from "@/hooks/use-service-catalog";
+import { ListingSuggestionSchema, photoForAnalysis, suggestionDescription } from "@/lib/smart-listing";
+import { readAssistantEventStream } from "@/lib/assistant-chat";
 
 const ListItem = () => {
   const navigate = useNavigate();
@@ -38,6 +40,14 @@ const ListItem = () => {
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysisMessage, setAnalysisMessage] = useState("");
+  const [autoAnalyze, setAutoAnalyze] = useState(true);
+  const [tags, setTags] = useState("");
+  const [uncertainties, setUncertainties] = useState<string[]>([]);
+  const analysisBusy = useRef(false);
+  const photoVersion = useRef(0);
   const { position, loading: geoLoading, requestLocation } = useGeolocation();
   const { categories: SERVICE_CATEGORIES, getParent: getServiceParent } = useServiceCatalog();
   const selectedServiceCategory = SERVICE_CATEGORIES.find((service) => service.slug === serviceCategory);
@@ -50,6 +60,52 @@ const ListItem = () => {
       ? customServiceCategory.trim() && customServiceName.trim()
       : serviceSubcategory && (!showCustomServiceName || customServiceName.trim())));
 
+  useEffect(() => () => { imagePreviews.forEach(url => URL.revokeObjectURL(url)); }, [imagePreviews]);
+
+  const analyzePhotos = async (files: File[], version = photoVersion.current) => {
+    if (analysisBusy.current || files.length === 0) return;
+    analysisBusy.current = true;
+    setAnalyzing(true);
+    setAnalysisMessage("Analyzing your photos…");
+    const before = { title, description, condition, serviceCategory, serviceSubcategory, tags };
+    try {
+      const images = await Promise.all(files.map(photoForAnalysis));
+      const { data, error } = await supabase.functions.invoke<unknown>("smart-listing", { body: {
+        images, listingType,
+        services: SERVICE_CATEGORIES.flatMap(category => category.services.filter(service => service.label !== "Other").map(service => ({ category: category.slug, service: service.slug, label: `${category.label}: ${service.label}` }))).slice(0, 300),
+      } });
+      if (error || !(data instanceof Response)) throw new Error("Photo suggestions are unavailable. You can still fill the form yourself.");
+      let finished = false;
+      let failure = "";
+      await readAssistantEventStream(data, (event, payload) => {
+        if (event === "delta") setAnalysisMessage("Creating a title, description and category suggestions…");
+        if (event === "error") {
+          failure = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string" ? payload.message : "Unable to analyze these photos.";
+        }
+        if (event !== "done") return;
+        const parsed = ListingSuggestionSchema.safeParse(payload);
+        if (!parsed.success) return;
+        finished = true;
+        if (version !== photoVersion.current) return;
+        const suggestion = parsed.data;
+        setTitle(current => current === before.title && !current ? suggestion.title : current);
+        setDescription(current => current === before.description && !current ? suggestionDescription(suggestion) : current);
+        setCondition(current => current === before.condition && !current ? suggestion.condition : current);
+        setTags(current => current === before.tags && !current ? suggestion.tags.join(", ") : current);
+        if (listingType === "service" && !before.serviceCategory && !before.serviceSubcategory) {
+          setServiceCategory(current => current || suggestion.service_category || "");
+          setServiceSubcategory(current => current || suggestion.service_subcategory || "");
+        }
+        setUncertainties(suggestion.uncertainties);
+        setAnalysisMessage("Suggestions added to empty fields. Review and edit everything before publishing.");
+      });
+      if (failure) throw new Error(failure);
+      if (!finished) throw new Error("The photo analysis did not finish. Your photos and form are unchanged.");
+    } catch (error) {
+      setAnalysisMessage(error instanceof Error ? error.message : "Photo suggestions could not be generated.");
+    } finally { analysisBusy.current = false; setAnalyzing(false); }
+  };
+
   const { data: profile } = useQuery({
     queryKey: ["my-profile-listitem", user?.id],
     queryFn: async () => {
@@ -61,6 +117,10 @@ const ListItem = () => {
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
+    if (files.some(file => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+      toast({ title: "Use JPEG, PNG or WebP photos under 10 MB", variant: "destructive" });
+      return;
+    }
     if (imageFiles.length + files.length > 5) {
       toast({ title: "Max 5 images", variant: "destructive" });
       return;
@@ -68,9 +128,12 @@ const ListItem = () => {
     const newFiles = [...imageFiles, ...files];
     setImageFiles(newFiles);
     setImagePreviews(newFiles.map((f) => URL.createObjectURL(f)));
+    photoVersion.current += 1;
+    if (autoAnalyze) void analyzePhotos(newFiles, photoVersion.current);
   };
 
   const removeImage = (index: number) => {
+    photoVersion.current += 1;
     const newFiles = imageFiles.filter((_, i) => i !== index);
     setImageFiles(newFiles);
     setImagePreviews(newFiles.map((f) => URL.createObjectURL(f)));
@@ -114,7 +177,7 @@ const ListItem = () => {
       const { error } = await supabase.from("listings").insert({
         user_id: user.id,
         title,
-        description,
+        description: tags.trim() ? `${description}\n\nKeywords: ${tags.trim()}` : description,
         category: listingType === "service" ? "sell" : category,
         listing_type: listingType,
         service_category: listingType === "service" ? (serviceCategory === "custom-category" ? "other-services" : serviceCategory || null) : null,
@@ -282,12 +345,12 @@ const ListItem = () => {
 
             <div className="space-y-2">
               <Label>Photos (up to 5)</Label>
+              <input ref={cameraInputRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={handleImageSelect} onClick={e => { e.currentTarget.value = ""; }} />
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
                 multiple
-                capture="environment"
                 className="hidden"
                 onChange={handleImageSelect}
                 onClick={(e) => { (e.target as HTMLInputElement).value = ''; }}
@@ -304,18 +367,21 @@ const ListItem = () => {
                   ))}
                 </div>
               )}
-              {imageFiles.length < 5 && (
-                <div
-                  onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary/50 transition-colors"
-                >
-                  <ImagePlus className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-                  <p className="text-sm text-muted-foreground">Click to capture photos</p>
-                </div>
-              )}
+              {imageFiles.length < 5 && <div className="flex flex-wrap gap-2">
+                <Button type="button" variant="outline" onClick={() => cameraInputRef.current?.click()}><Camera className="h-4 w-4" />Take photo</Button>
+                <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()}><ImagePlus className="h-4 w-4" />Choose photos</Button>
+              </div>}
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 space-y-3">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={autoAnalyze} onChange={e => setAutoAnalyze(e.target.checked)} />Suggest listing details from photos</label>
+                <p className="text-xs text-muted-foreground">Photos are sent to the AI service for analysis. Nothing is published until you confirm.</p>
+                <Button type="button" size="sm" variant="outline" disabled={analyzing || !imageFiles.length} onClick={() => void analyzePhotos(imageFiles)}><ScanLine className={`h-4 w-4 ${analyzing ? "animate-pulse" : ""}`} />{analyzing ? "Analyzing photos…" : "Analyze photos"}</Button>
+                {analysisMessage && <p role="status" className="text-sm text-primary">{analysisMessage}</p>}
+                {uncertainties.length > 0 && <div className="text-xs text-muted-foreground"><p className="font-semibold">Please confirm:</p><ul className="list-disc pl-4">{uncertainties.map(note => <li key={note}>{note}</li>)}</ul></div>}
+              </div>
             </div>
+            <div className="space-y-2"><Label htmlFor="listing-keywords">Keywords (optional)</Label><Input id="listing-keywords" value={tags} onChange={e => setTags(e.target.value)} placeholder="Bicycle, cycling, outdoor" /><p className="text-xs text-muted-foreground">Edit or remove any suggestions. Keywords are saved with the description.</p></div>
 
-            <Button type="submit" size="lg" className="w-full" disabled={loading || !canPublish}>
+            <Button type="submit" size="lg" className="w-full" disabled={loading || analyzing || !canPublish}>
               {loading ? "Publishing..." : "Publish Listing"}
             </Button>
           </form>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChatStatus } from "ai";
 import { Bot, Check, CircleHelp, PackageSearch, Tag, UserRound } from "lucide-react";
 import { z } from "zod";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Conversation,
   ConversationContent,
@@ -41,7 +42,7 @@ import {
 
 const DeltaSchema = z.object({ delta: z.string() }).strict();
 const ErrorSchema = z.object({ message: z.string() }).strict();
-const ApplyResponseSchema = z.object({ ok: z.literal(true) }).strict();
+const ApplyResponseSchema = z.object({ ok: z.literal(true), kind: z.enum(["catalog", "commission"]) }).strict();
 
 const formatPercent = (value: number | null) => `${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value ?? 0)}%`;
 
@@ -87,20 +88,17 @@ const AdminProposalCard = ({
 const AdminAIAssistantTab = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const userId = user?.id ?? "";
   const historyKey = adminHistoryKey(userId);
   const [remember, setRemember] = useState(readAdminRememberPreference);
-  const [messages, setMessages] = useState<AdminAssistantMessage[]>([]);
+  const [messages, setMessages] = useState<AdminAssistantMessage[]>(() => readAdminRememberPreference() ? readAdminMessages(historyKey) : []);
   const [status, setStatus] = useState<ChatStatus>("ready");
   const [proposalToConfirm, setProposalToConfirm] = useState<AdminProposal | null>(null);
   const [applying, setApplying] = useState(false);
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
-
-  useEffect(() => {
-    setMessages(remember && userId ? readAdminMessages(historyKey) : []);
-  }, [remember, userId, historyKey]);
 
   const updateHistory = (next: AdminAssistantMessage[]) => {
     const bounded = next.slice(-36);
@@ -111,7 +109,7 @@ const AdminAIAssistantTab = () => {
   const changeRemember = (enabled: boolean) => {
     setRemember(enabled);
     saveAdminRememberPreference(enabled);
-    if (enabled) saveAdminMessages(historyKey, messages);
+    if (enabled) saveAdminMessages(historyKey, messages.filter(m => getMessageText(m)));
     else removeAdminMessages(historyKey);
   };
 
@@ -240,6 +238,7 @@ const AdminAIAssistantTab = () => {
       ? { ...message, metadata: { ...message.metadata, applied: true } }
       : message);
     updateHistory(next);
+    await Promise.all(["platform-settings", "admin-name-reviews", "service-catalog", "listings", "listing", "admin-listings"].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
     setProposalToConfirm(null);
     toast({ title: "Recommendation applied" });
   };
@@ -276,7 +275,7 @@ const AdminAIAssistantTab = () => {
                   {assistant ? <Bot className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
                   {assistant ? "ShareKart Admin Guide" : "You"}
                 </div>
-                {text && <MessageContent><MessageResponse>{text}</MessageResponse></MessageContent>}
+                {text && <MessageContent className={assistant ? "" : "group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground"}><MessageResponse>{text}</MessageResponse></MessageContent>}
                 {assistant && message.metadata?.proposal && (
                   <AdminProposalCard proposal={message.metadata.proposal} applied={message.metadata.applied === true} onReview={setProposalToConfirm} />
                 )}

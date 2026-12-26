@@ -4,7 +4,7 @@ import {
   GatewayError,
   streamResponse,
   type ResponsesRequest,
-} from "npm:@lovable.dev/ai-gateway";
+} from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "./ai-gateway/models.d.ts";
 
 export { corsHeaders };
@@ -159,6 +159,7 @@ export async function collectStructuredResponse(
   const stream = await streamResponse(payload, { signal });
   let output = "";
   let refusal = "";
+  let completed = false;
 
   for await (const event of stream) {
     if (event.type === "response.output_text.delta") {
@@ -170,16 +171,18 @@ export async function collectStructuredResponse(
     } else if (event.type === "response.refusal.delta") {
       refusal += event.delta;
     } else if (event.type === "response.completed") {
-      const completed = event.response.output
+      completed = true;
+      const refusalText = event.response.output
         .flatMap((item) => item.type === "message" ? item.content : [])
         .filter((part) => part.type === "refusal")
         .map((part) => part.refusal)
         .join("");
-      refusal += completed;
+      refusal += refusalText;
     }
   }
 
   if (refusal) throw new AssistantRefusalError();
+  if (!completed) throw new Error("Assistant response did not complete.");
   if (!output) throw new Error("Assistant response was empty.");
   return output;
 }

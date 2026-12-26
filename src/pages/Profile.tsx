@@ -44,7 +44,7 @@ const Profile = () => {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("*")
+        .select("id,user_id,full_name,avatar_url,location,bio,kyc_status,rating,total_reviews,donations_count,reward_points,created_at,updated_at,shop_name")
         .eq("user_id", user!.id)
         .single();
       if (error) throw error;

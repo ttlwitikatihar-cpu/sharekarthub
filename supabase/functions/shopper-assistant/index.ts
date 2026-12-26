@@ -1,5 +1,5 @@
 import { z } from "npm:zod@3";
-import type { ResponsesRequest } from "npm:@lovable.dev/ai-gateway";
+import type { ResponsesRequest } from "npm:@lovable.dev/ai-gateway@0.4.1";
 import type {} from "../_shared/ai-gateway/models.d.ts";
 import {
   assistantEventStream,
@@ -111,11 +111,6 @@ Deno.serve(async (req) => {
 
   const context = await authenticateRequest(req);
   if (context instanceof Response) return context;
-  const isAdmin = await (async () => {
-    const { data, error } = await context.client.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    return !error && data === true;
-  })();
-  if (!isAdmin) return jsonResponse({ error: "Please sign in to use the assistant." }, 401);
 
   let body: unknown;
   try {

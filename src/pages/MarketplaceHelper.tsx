@@ -255,7 +255,7 @@ const MarketplaceHelper = () => {
                         {assistant ? <PackageSearch className="h-4 w-4" /> : <UserRound className="h-4 w-4" />}
                         {assistant ? "ShareKart Guide" : "You"}
                       </div>
-                      {text && <MessageContent><MessageResponse>{text}</MessageResponse></MessageContent>}
+                      {text && <MessageContent className={assistant ? "" : "group-[.is-user]:bg-primary group-[.is-user]:text-primary-foreground"}><MessageResponse>{text}</MessageResponse></MessageContent>}
                       {assistant && (message.metadata?.listings.length ?? 0) > 0 && (
                         <div className="mt-2 grid w-full gap-3 sm:grid-cols-2 lg:grid-cols-3">
                           {message.metadata?.listings.map((listing) => <ListingResult key={listing.id} listing={listing} />)}

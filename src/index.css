@@ -5,6 +5,8 @@
 @layer base {
   :root {
     --background: 0 0% 98%;
+    --color-background: hsl(var(--background));
+    --color-muted-foreground: hsl(var(--muted-foreground));
     --foreground: 220 20% 10%;
 
     --card: 0 0% 100%;
@@ -107,6 +109,9 @@
 }
 
 @layer utilities {
+  .assistant-user-message {
+    @apply bg-primary text-primary-foreground;
+  }
   .text-gradient {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-primary to-accent;
   }
