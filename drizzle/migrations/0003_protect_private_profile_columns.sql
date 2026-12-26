@@ -1,0 +1,4 @@
+REVOKE SELECT ON TABLE public.profiles FROM PUBLIC, anon, authenticated;
+REVOKE SELECT (id,user_id,full_name,avatar_url,phone,location,bio,kyc_status,rating,total_reviews,donations_count,reward_points,created_at,updated_at,address,city,state,pincode,id_type,id_number,kyc_document_url,kyc_submitted_at,shop_name) ON public.profiles FROM PUBLIC, anon, authenticated;
+GRANT SELECT (id,user_id,full_name,avatar_url,location,bio,kyc_status,rating,total_reviews,donations_count,reward_points,created_at,updated_at,shop_name) ON public.profiles TO anon, authenticated;
+GRANT ALL ON public.profiles TO service_role;
